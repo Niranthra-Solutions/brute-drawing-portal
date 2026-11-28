@@ -1,0 +1,14 @@
+frontend/src/pages/login.tsx
+  h_51a00495fb6020 90,92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1a91bb583ef88f74144e79f155f4b8e36eb1c458",
+  "prompts": {},
+  "humans": {
+    "h_51a00495fb6020": {
+      "author": "itsAPK <apkvandagadde2@gmail.com>"
+    }
+  }
+}
