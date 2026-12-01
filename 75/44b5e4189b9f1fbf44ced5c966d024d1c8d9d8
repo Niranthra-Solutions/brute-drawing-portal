@@ -1,0 +1,16 @@
+backend/src/DrawingPortal.Api/Services/DrawingService.cs
+  h_51a00495fb6020 304,306-307
+backend/src/DrawingPortal.Api/Data/DbUpgrade.cs
+  h_51a00495fb6020 85-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7544b5e4189b9f1fbf44ced5c966d024d1c8d9d8",
+  "prompts": {},
+  "humans": {
+    "h_51a00495fb6020": {
+      "author": "itsAPK <apkvandagadde2@gmail.com>"
+    }
+  }
+}
