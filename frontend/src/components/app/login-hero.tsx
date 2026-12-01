@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { SLIDES_DATA } from "./showcase-images";
 
 const ORANGE = "#e06a2c";
-const INTERVAL = 5200;
+const INTERVAL = 2000;
 
 const STEPS = [
   ["Marketing", "Searches the drawing"],
