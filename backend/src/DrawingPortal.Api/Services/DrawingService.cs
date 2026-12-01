@@ -301,7 +301,10 @@ public sealed class DrawingService(AppDbContext db, ISettingsService settings, I
             audit.Add("DrawingFileReplaced", "Drawing", d.Id, $"Drawing file corrected on {d.DrawingNumber}", new { oldFile = d.CurrentFileId, newFile = newFile.Id });
             d.CurrentFileId = newFile.Id;
         }
+        var oldNumber = d.DrawingNumber;
         d.DrawingNumber = DrawingNumberFormat.Normalize(dto.DrawingNumber); d.ModelId = dto.ModelId; d.VoltageV = dto.VoltageV; d.AhValue = dto.AhValue;
+        var ownRevisions = await db.Revisions.Where(r => r.DrawingId == id && (r.RevisionNo == d.CurrentRevisionNo || r.DrawingNumber == oldNumber)).ToListAsync(ct);
+        foreach (var r in ownRevisions) r.DrawingNumber = d.DrawingNumber;
         d.AhStandard = Text.Clean(dto.AhStandard, 20).ToUpperInvariant(); d.LengthMm = dto.LengthMm; d.WidthMm = dto.WidthMm; d.HeightMm = dto.HeightMm;
         d.ConnectorTypeId = dto.ConnectorTypeId; d.Comments = Text.NullIfEmpty(Text.CleanMultiline(dto.Comments, 2000)); d.AfsDrain = DrawingMapper.NormalizeAfs(dto.AfsDrain);
         d.CompetitorDrawingNumber = Text.NullIfEmpty(Text.Clean(dto.CompetitorDrawingNumber, 60)); d.Status = dto.Status; d.UpdatedAtUtc = DateTime.UtcNow;

@@ -82,6 +82,14 @@ public static class DbUpgrade
                 }
                 await db.SaveChangesAsync();
             }
+
+            var stale = await db.Revisions.Where(r => r.Drawing != null && r.RevisionNo == r.Drawing.CurrentRevisionNo && r.DrawingNumber != r.Drawing.DrawingNumber)
+                .Select(r => new { Revision = r, Number = r.Drawing!.DrawingNumber }).ToListAsync();
+            if (stale.Count > 0)
+            {
+                foreach (var x in stale) x.Revision.DrawingNumber = x.Number;
+                await db.SaveChangesAsync();
+            }
         }
         catch (Exception ex) { log.LogWarning(ex, "Could not back-fill serial numbers / model batteries"); }
     }
