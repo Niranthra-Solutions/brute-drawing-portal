@@ -27,6 +27,7 @@ import {
 } from "@/components/app/common";
 import { DataTable } from "@/components/app/data-table";
 import { FilterSelect } from "@/components/app/fields";
+import { RestoreMissingFiles } from "@/components/app/restore-missing-files";
 
 const copy = async (text: string, what: string) => {
   if (await copyText(text)) notify.ok(`${what} copied`);
@@ -176,6 +177,7 @@ export default function DrawingFilesPage() {
         title="Uploaded files"
         sub="Every drawing file uploaded to the portal. Copy a file's URL and paste it in the DrawingUrl column of the bulk import sheet — no need to upload the same drawing again."
       />
+      <RestoreMissingFiles />
       <Advisory
         tone="blue"
         title="Reuse instead of re-uploading"
