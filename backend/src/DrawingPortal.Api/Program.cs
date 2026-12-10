@@ -138,6 +138,9 @@ try
                 o.SPOptions.ModulePath = "/api/auth/saml";
                 o.SPOptions.PublicOrigin = new Uri(publicBase);
                 o.SPOptions.ReturnUrl = new Uri(publicBase + "/api/auth/sso/complete");
+                var keep = new HashSet<string> { System.Security.Claims.ClaimTypes.Email, System.Security.Claims.ClaimTypes.Upn, System.Security.Claims.ClaimTypes.Name, System.Security.Claims.ClaimTypes.GivenName, System.Security.Claims.ClaimTypes.Surname, System.Security.Claims.ClaimTypes.NameIdentifier, "http://schemas.microsoft.com/identity/claims/displayname" };
+                o.Notifications.AcsCommandResultCreated = (result, _) =>
+                    result.Principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(result.Principal.Claims.Where(c => keep.Contains(c.Type)), result.Principal.Identity?.AuthenticationType));
                 o.IdentityProviders.Add(new Sustainsys.Saml2.IdentityProvider(new Sustainsys.Saml2.Metadata.EntityId(idpEntityId), o.SPOptions)
                 {
                     MetadataLocation = sso.IdpMetadataUrl, LoadMetadata = true,
