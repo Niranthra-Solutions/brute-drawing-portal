@@ -1,0 +1,24 @@
+backend/src/DrawingPortal.Api/Program.cs
+  h_51a00495fb6020 160,182-194,196
+backend/src/DrawingPortal.Api/appsettings.json
+  h_51a00495fb6020 18
+backend/src/DrawingPortal.Api/Dtos/Dtos.cs
+  h_51a00495fb6020 20-21,35-36,38,53,58,61,65,81-82,112-113,117,135-137,169-170,176-177,192,210-214
+backend/src/DrawingPortal.Api/DrawingPortal.Api.csproj
+  h_51a00495fb6020 21
+backend/src/DrawingPortal.Api/Security/Middleware.cs
+  h_51a00495fb6020 39
+backend/src/DrawingPortal.Api/Options/Options.cs
+  h_51a00495fb6020 74,78-80,101-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bb25784c12e22930cb7d69d55edc90296abf265c",
+  "prompts": {},
+  "humans": {
+    "h_51a00495fb6020": {
+      "author": "itsAPK <apkvandagadde2@gmail.com>"
+    }
+  }
+}
