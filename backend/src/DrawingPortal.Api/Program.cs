@@ -157,6 +157,7 @@ try
         o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         var rl = builder.Configuration.GetSection("RateLimit");
         FixedWindowRateLimiterOptions W(int permit, int minutes) => new() { PermitLimit = permit, Window = TimeSpan.FromMinutes(minutes), QueueLimit = 0 };
+        o.AddPolicy("bulk-upload", c => RateLimitPartition.GetFixedWindowLimiter("bup:" + Key(c), _ => W(rl.GetValue("BulkUploadsPer10Min", 5000), 10)));
         o.AddPolicy("upload", c => RateLimitPartition.GetFixedWindowLimiter("up:" + Key(c), _ => W(rl.GetValue("UploadsPer10Min", 120), 10)));
         o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => RateLimitPartition.GetFixedWindowLimiter("g:" + Key(c), _ => W(rl.GetValue("RequestsPerMinute", 900), 1)));
     });
@@ -178,7 +179,21 @@ try
             }
             else await db.Database.MigrateAsync();
         }
+        // existing databases were created with a UNIQUE index on the drawing number; one number may now serve several makes / models
+        try
+        {
+            if (opt.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
+            {
+                await db.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS IX_Drawings_DrawingNumber");
+                await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS IX_Drawings_DrawingNumber ON Drawings (DrawingNumber)");
+            }
+            else
+                await db.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Drawings_DrawingNumber' AND object_id = OBJECT_ID('Drawings') AND is_unique = 1) BEGIN DROP INDEX IX_Drawings_DrawingNumber ON Drawings; CREATE INDEX IX_Drawings_DrawingNumber ON Drawings (DrawingNumber); END");
+        }
+        catch (Exception ex) { app.Logger.LogWarning(ex, "Could not relax the unique drawing-number index"); }
+        await DbUpgrade.RunAsync(db, opt.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase), app.Logger);
         await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync();
+        await DbUpgrade.RunAsync(db, opt.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase), app.Logger);
         var auth = scope.ServiceProvider.GetRequiredService<IOptions<AuthOptions>>().Value;
         if (auth.TestAdmin.Enabled)
             app.Logger.LogWarning("TEST ADMIN ACCOUNT '{Email}' IS ENABLED with a fixed one-time code. Set Auth:TestAdmin:Enabled=false before go-live.", auth.TestAdmin.Email);

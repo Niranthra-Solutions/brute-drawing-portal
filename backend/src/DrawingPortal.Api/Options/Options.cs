@@ -71,11 +71,13 @@ public sealed class SmtpOptions
 {
     public string Host { get; set; } = "smtp.example.local";
     public int Port { get; set; } = 587;
+    /// <summary>true = require STARTTLS. false = plain connection (no TLS at all), e.g. an internal relay on port 25.</summary>
     public bool UseStartTls { get; set; } = true;
     /// <summary>Online CRL/OCSP lookup. Off by default: the certificate chain and host name are still validated, but a firewall that blocks revocation servers will not break mail.</summary>
     public bool CheckCertificateRevocation { get; set; }
-    public string Username { get; set; } = "dummy-user";
-    public string Password { get; set; } = "dummy-password";
+    /// <summary>Leave empty for an internal relay that needs no sign-in (no authentication is attempted).</summary>
+    public string Username { get; set; } = "";
+    public string Password { get; set; } = "";
 }
 
 public sealed class EmailOptions
@@ -96,6 +98,8 @@ public sealed class StorageOptions
     public string RootPath { get; set; } = "App_Data/files";
     public int MaxDrawingMb { get; set; } = 50;
     public int MaxAttachmentMb { get; set; } = 10;
+    /// <summary>Reference videos on drawing requests (mp4, mov, webm).</summary>
+    public int MaxVideoMb { get; set; } = 200;
     public int MaxDocumentMb { get; set; } = 200;
 }
 
