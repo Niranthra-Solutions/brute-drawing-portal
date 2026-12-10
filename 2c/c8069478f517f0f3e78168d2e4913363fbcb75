@@ -1,0 +1,39 @@
+backend/src/DrawingPortal.Api/Dtos/Dtos.cs
+  h_51a00495fb6020 7,20,49,54,60,108,126,177
+backend/src/DrawingPortal.Api/DrawingPortal.Api.csproj
+  h_51a00495fb6020 12
+  h_51a00495fb6020 28
+backend/src/DrawingPortal.Api/Controllers/AuthController.cs
+  h_51a00495fb6020 7-9,18,20,35-40,42-43,46-47,49-63,66-68,70-76,81-82,108
+  h_51a00495fb6020 64-65,69
+backend/src/DrawingPortal.Api/Controllers/ScimController.cs
+  h_51a00495fb6020 1-231
+frontend/src/pages/login.tsx
+  h_51a00495fb6020 2-3,5,8,12-16,18-25,29,35-38,61,63,70-77,79-91,93,95,98-101,103,105-111,113-117
+  h_51a00495fb6020 17,62,64-69
+frontend/src/stores/auth.ts
+  h_51a00495fb6020 10,31-32
+  h_51a00495fb6020 47
+backend/src/DrawingPortal.Api/Options/Options.cs
+  h_51a00495fb6020 29-46,57,77-78
+backend/src/DrawingPortal.Api/Security/Middleware.cs
+  h_51a00495fb6020 14,39
+backend/src/DrawingPortal.Api/Security/SsoUserSync.cs
+  h_51a00495fb6020 1-48
+backend/src/DrawingPortal.Api/appsettings.json
+  h_51a00495fb6020 16-21,23-29
+  h_51a00495fb6020 15
+backend/src/DrawingPortal.Api/Program.cs
+  h_51a00495fb6020 13,112,123-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2cc8069478f517f0f3e78168d2e4913363fbcb75",
+  "prompts": {},
+  "humans": {
+    "h_51a00495fb6020": {
+      "author": "itsAPK <apkvandagadde2@gmail.com>"
+    }
+  }
+}
