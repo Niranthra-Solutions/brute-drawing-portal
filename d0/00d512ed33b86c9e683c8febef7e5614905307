@@ -1,0 +1,18 @@
+backend/src/DrawingPortal.Api/Controllers/AuthController.cs
+  h_51a00495fb6020 72
+backend/src/DrawingPortal.Api/appsettings.json
+  h_51a00495fb6020 13
+backend/src/DrawingPortal.Api/Options/Options.cs
+  h_51a00495fb6020 27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d000d512ed33b86c9e683c8febef7e5614905307",
+  "prompts": {},
+  "humans": {
+    "h_51a00495fb6020": {
+      "author": "itsAPK <apkvandagadde2@gmail.com>"
+    }
+  }
+}
