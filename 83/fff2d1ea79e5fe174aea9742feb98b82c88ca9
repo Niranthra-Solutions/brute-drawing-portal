@@ -1,0 +1,14 @@
+backend/src/DrawingPortal.Api/appsettings.json
+  h_51a00495fb6020 48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "83fff2d1ea79e5fe174aea9742feb98b82c88ca9",
+  "prompts": {},
+  "humans": {
+    "h_51a00495fb6020": {
+      "author": "itsAPK <apkvandagadde2@gmail.com>"
+    }
+  }
+}
