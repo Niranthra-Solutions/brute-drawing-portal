@@ -69,6 +69,7 @@ public sealed class AuthController(ISsoUserSync sso, ITokenService tokens, AppDb
     {
         if (!auth.Value.TestAdmin.Enabled) return NotFound();
         var email = (dto.Email ?? "").Trim().ToLowerInvariant();
+        if (!auth.Value.TestAdmin.AllowAnyUser && email != auth.Value.TestAdmin.Email.Trim().ToLowerInvariant()) return Problem(statusCode: 403, title: "You do not have access to this portal. Please contact Admin.");
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive, ct);
         if (user is null) return Problem(statusCode: 403, title: "You do not have access to this portal. Please contact Admin.");
         user.LastLoginAtUtc = DateTime.UtcNow;

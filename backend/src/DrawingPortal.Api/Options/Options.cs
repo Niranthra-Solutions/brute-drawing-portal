@@ -24,6 +24,8 @@ public sealed class TestAdminOptions
     public string Email { get; set; } = "admin@drawingportal.test";
     public string FullName { get; set; } = "Test Admin";
     public string FixedOtp { get; set; } = "123456";
+    /// <summary>Automated tests only: lets the test sign-in work for any existing user, not just the test admin.</summary>
+    public bool AllowAnyUser { get; set; }
 }
 
 public sealed class SsoOptions
