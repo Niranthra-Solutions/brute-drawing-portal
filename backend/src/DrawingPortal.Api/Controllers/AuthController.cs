@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 namespace DrawingPortal.Api.Controllers;
 
 [ApiController, Route("api/auth")]
-public sealed class AuthController(ISsoUserSync sso, ITokenService tokens, AppDbContext db, ICurrentUser me, IOptions<AuthOptions> auth, IAuditService audit) : ControllerBase
+public sealed class AuthController(ISsoUserSync sso, ITokenService tokens, AppDbContext db, ICurrentUser me, IOptions<AuthOptions> auth, IAuditService audit, ILogger<AuthController> log) : ControllerBase
 {
     public const string AccessCookie = "dp_at", RefreshCookie = "dp_rt", SsoScheme = "Saml2", SsoTempScheme = "SsoTemp";
     private static UserDto ToDto(User u) => new(u.Id, u.Email, u.FullName, u.Department, u.Role.ToString(), u.IsActive, u.LastLoginAtUtc, u.CreatedAtUtc);
@@ -49,11 +49,12 @@ public sealed class AuthController(ISsoUserSync sso, ITokenService tokens, AppDb
         if (!auth.Value.Sso.Enabled) return NotFound();
         var result = await HttpContext.AuthenticateAsync(SsoTempScheme);
         await HttpContext.SignOutAsync(SsoTempScheme);
-        if (!result.Succeeded || result.Principal is null) return Redirect(LoginError("Sign-in was not completed. Please try again."));
+        if (!result.Succeeded || result.Principal is null) { log.LogWarning("Single sign-in did not complete: the temporary sign-in cookie was missing or invalid ({Reason}).", result.Failure?.Message ?? "no cookie"); return Redirect(LoginError("Sign-in was not completed. Please try again.")); }
         var p = result.Principal;
         var email = p.FindFirstValue(ClaimTypes.Email) ?? p.FindFirstValue(ClaimTypes.Upn) ?? p.FindFirstValue(ClaimTypes.Name) ?? p.FindFirstValue(ClaimTypes.NameIdentifier);
         var name = p.FindFirstValue("http://schemas.microsoft.com/identity/claims/displayname")
             ?? string.Join(' ', new[] { p.FindFirstValue(ClaimTypes.GivenName), p.FindFirstValue(ClaimTypes.Surname) }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        log.LogInformation("Single sign-in returned e-mail {Email}, name {Name}.", email, name);
         try
         {
             var user = await sso.SyncAsync(email, name, ct);

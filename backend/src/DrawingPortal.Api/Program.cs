@@ -219,6 +219,11 @@ try
     app.UseRouting();
     app.UseRateLimiter();
     app.UseMiddleware<CsrfGuardMiddleware>();
+    app.Use(async (c, next) =>
+    {
+        if (HttpMethods.IsGet(c.Request.Method) && c.Request.Path.Equals("/api/auth/saml/Acs", StringComparison.OrdinalIgnoreCase)) { c.Response.Redirect("/login"); return; }
+        await next();
+    });
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
