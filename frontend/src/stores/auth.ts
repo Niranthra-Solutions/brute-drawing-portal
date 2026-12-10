@@ -7,7 +7,6 @@ interface AuthState {
   user: User | null;
   status: "loading" | "authenticated" | "anonymous";
   init: () => Promise<void>;
-  testLogin: (email: string) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -27,12 +26,6 @@ export const useAuth = create<AuthState>((set) => ({
     } catch {
       set({ user: null, status: "anonymous" });
     }
-  },
-  testLogin: async (email) => {
-    const u = await api.post<User>("/api/auth/test-login", { email });
-    queryClient.clear();
-    set({ user: u, status: "authenticated" });
-    return u;
   },
   logout: async () => {
     try {

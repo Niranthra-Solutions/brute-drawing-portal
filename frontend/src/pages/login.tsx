@@ -1,7 +1,6 @@
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
 import { Button } from "@/components/ui/button";
@@ -11,8 +10,6 @@ import { LoginBackdrop, LoginHero } from "@/components/app/login-hero";
 
 type LoginConfig = {
   ssoEnabled: boolean;
-  testLogin: boolean;
-  testEmail: string | null;
 };
 
 const MsLogo = () => (
@@ -26,8 +23,6 @@ const MsLogo = () => (
 
 export default function LoginPage() {
   const user = useAuth((s) => s.user);
-  const testLogin = useAuth((s) => s.testLogin);
-  const nav = useNavigate();
   const [sp] = useSearchParams();
   const next = sp.get("next");
   const dest =
@@ -67,8 +62,8 @@ export default function LoginPage() {
               Sign in
             </h2>
             <p className="mb-6 text-[13.5px] text-muted-foreground">
-              Use your Amararaja Microsoft account — the same one you use for
-              Outlook and Teams. No password to remember.
+              Sign in with your Amararaja organisation account. No password to
+              remember.
             </p>
             <FormError>{error}</FormError>
             {cfg.isLoading ? (
@@ -87,23 +82,10 @@ export default function LoginPage() {
                       window.location.assign("/api/auth/sso/login")
                     }
                   >
-                    <MsLogo /> Sign in with Microsoft
+                    <MsLogo /> Sign in with your organisation account
                   </Button>
                 )}
-                {cfg.data?.testLogin && cfg.data.testEmail && (
-                  <Button
-                    type="button"
-                    size="lg"
-                    className="h-11 w-full rounded-xl text-sm font-extrabold"
-                    onClick={async () => {
-                      await testLogin(cfg.data!.testEmail!);
-                      nav(dest, { replace: true });
-                    }}
-                  >
-                    Test sign-in <ArrowRight />
-                  </Button>
-                )}
-                {!cfg.data?.ssoEnabled && !cfg.data?.testLogin && (
+                {!cfg.data?.ssoEnabled && (
                   <p className="text-sm text-destructive">
                     Sign-in is not configured. Please contact Admin.
                   </p>
