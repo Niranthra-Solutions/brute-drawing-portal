@@ -4,18 +4,20 @@ using DrawingPortal.Api.Domain;
 using DrawingPortal.Api.Dtos;
 using DrawingPortal.Api.Options;
 using DrawingPortal.Api.Security;
+using DrawingPortal.Api.Services;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace DrawingPortal.Api.Controllers;
 
 [ApiController, Route("api/auth")]
-public sealed class AuthController(IOtpService otp, ITokenService tokens, AppDbContext db, ICurrentUser me) : ControllerBase
+public sealed class AuthController(ISsoUserSync sso, ITokenService tokens, AppDbContext db, ICurrentUser me, IOptions<AuthOptions> auth, IAuditService audit) : ControllerBase
 {
-    public const string AccessCookie = "dp_at", RefreshCookie = "dp_rt";
+    public const string AccessCookie = "dp_at", RefreshCookie = "dp_rt", SsoScheme = "Saml2", SsoTempScheme = "SsoTemp";
     private static UserDto ToDto(User u) => new(u.Id, u.Email, u.FullName, u.Department, u.Role.ToString(), u.IsActive, u.LastLoginAtUtc, u.CreatedAtUtc);
 
     private void SetCookies(IssuedTokens t)
@@ -30,22 +32,53 @@ public sealed class AuthController(IOtpService otp, ITokenService tokens, AppDbC
         Response.Cookies.Delete(RefreshCookie, new CookieOptions { Path = "/api/auth", Secure = Request.IsHttps, SameSite = SameSiteMode.Strict });
     }
 
-    /// <summary>Always answers the same way, whether or not the address is registered (no account enumeration).</summary>
-    [HttpPost("otp/request"), AllowAnonymous, EnableRateLimiting("otp-request")]
-    public async Task<IActionResult> RequestOtp(RequestOtpDto dto, CancellationToken ct)
+    /// <summary>What the login page may offer: Microsoft sign-in, and (test/trial only) a one-click test sign-in.</summary>
+    [HttpGet("config"), AllowAnonymous]
+    public IActionResult Config() => Ok(new { ssoEnabled = auth.Value.Sso.Enabled, testLogin = auth.Value.TestAdmin.Enabled, testEmail = auth.Value.TestAdmin.Enabled ? auth.Value.TestAdmin.Email : null });
+
+    [HttpGet("sso/login"), AllowAnonymous]
+    public IActionResult SsoLogin()
     {
-        await otp.RequestAsync(dto.Email, me.Ip, ct);
-        return Ok(new { message = "If this e-mail address is registered, a 6-digit sign-in code has been sent." });
+        if (!auth.Value.Sso.Enabled) return NotFound();
+        return Challenge(new AuthenticationProperties { RedirectUri = "/api/auth/sso/complete" }, SsoScheme);
     }
 
-    [HttpPost("otp/verify"), AllowAnonymous, EnableRateLimiting("otp-verify")]
-    public async Task<ActionResult<UserDto>> VerifyOtp(VerifyOtpDto dto, CancellationToken ct)
+    [HttpGet("sso/complete"), AllowAnonymous]
+    public async Task<IActionResult> SsoComplete(CancellationToken ct)
     {
-        var user = await otp.VerifyAsync(dto.Email, dto.Code, me.Ip, ct);
-        if (user is null) return Problem(statusCode: 401, title: "The code is invalid or has expired.");
+        if (!auth.Value.Sso.Enabled) return NotFound();
+        var result = await HttpContext.AuthenticateAsync(SsoTempScheme);
+        await HttpContext.SignOutAsync(SsoTempScheme);
+        if (!result.Succeeded || result.Principal is null) return Redirect(LoginError("Sign-in was not completed. Please try again."));
+        var p = result.Principal;
+        var email = p.FindFirstValue(ClaimTypes.Email) ?? p.FindFirstValue(ClaimTypes.Upn) ?? p.FindFirstValue(ClaimTypes.Name) ?? p.FindFirstValue(ClaimTypes.NameIdentifier);
+        var name = p.FindFirstValue("http://schemas.microsoft.com/identity/claims/displayname")
+            ?? string.Join(' ', new[] { p.FindFirstValue(ClaimTypes.GivenName), p.FindFirstValue(ClaimTypes.Surname) }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        try
+        {
+            var user = await sso.SyncAsync(email, name, ct);
+            SetCookies(await tokens.IssueAndStoreAsync(user, me.Ip, ct));
+            return Redirect("/");
+        }
+        catch (ApiException ex) { return Redirect(LoginError(ex.Message)); }
+    }
+
+    /// <summary>Trial / test only (Auth:TestAdmin:Enabled): signs in an existing active user by e-mail without Microsoft.</summary>
+    [HttpPost("test-login"), AllowAnonymous]
+    public async Task<ActionResult<UserDto>> TestLogin(TestLoginDto dto, CancellationToken ct)
+    {
+        if (!auth.Value.TestAdmin.Enabled) return NotFound();
+        var email = (dto.Email ?? "").Trim().ToLowerInvariant();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive, ct);
+        if (user is null) return Problem(statusCode: 403, title: "You do not have access to this portal. Please contact Admin.");
+        user.LastLoginAtUtc = DateTime.UtcNow;
+        audit.Add("Login", "User", user.Id, $"{user.Email} signed in", actorId: user.Id, actorEmail: user.Email);
+        await db.SaveChangesAsync(ct);
         SetCookies(await tokens.IssueAndStoreAsync(user, me.Ip, ct));
         return ToDto(user);
     }
+
+    private static string LoginError(string message) => "/login?error=" + Uri.EscapeDataString(message);
 
     [HttpPost("refresh"), AllowAnonymous]
     public async Task<ActionResult<UserDto>> Refresh(CancellationToken ct)

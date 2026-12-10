@@ -10,6 +10,7 @@ using DrawingPortal.Api.Security;
 using DrawingPortal.Api.Services;
 using DrawingPortal.Api.Workers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Sustainsys.Saml2.AspNetCore2;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -77,7 +78,6 @@ try
     builder.Services.AddScoped<NotificationService>();
     builder.Services.AddScoped<AuditQueryService>();
     builder.Services.AddScoped<DashboardService>();
-    builder.Services.AddScoped<IOtpService, OtpService>();
     builder.Services.AddScoped<ITokenService, TokenService>();
     builder.Services.AddScoped<EmailOutboxProcessor>();
     builder.Services.AddScoped<DbSeeder>();
@@ -109,7 +109,7 @@ try
         builder.Services.Configure<ForwardedHeadersOptions>(o => { o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto; o.KnownNetworks.Clear(); o.KnownProxies.Clear(); });
 
     // ---------------- authentication / authorization (JWT carried in an HttpOnly, SameSite=Strict cookie)
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+    var authBuilder = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
     {
         o.MapInboundClaims = false;
         o.TokenValidationParameters = new TokenValidationParameters
@@ -120,6 +120,32 @@ try
         };
         o.Events = new JwtBearerEvents { OnMessageReceived = c => { c.Token = c.Request.Cookies[AuthController.AccessCookie]; return Task.CompletedTask; } };
     });
+    var sso = builder.Configuration.GetSection("Auth:Sso").Get<SsoOptions>() ?? new();
+    if (string.IsNullOrWhiteSpace(sso.IdpMetadataUrl)) sso.IdpMetadataUrl = builder.Configuration["SAML_IDP_METADATA_URL"] ?? "";
+    if (sso.Enabled)
+    {
+        var publicBase = (builder.Configuration["Portal:PublicBaseUrl"] ?? "").TrimEnd('/');
+        if (publicBase.Length == 0 || sso.IdpMetadataUrl.Length == 0) throw new InvalidOperationException("Single sign-in needs Portal:PublicBaseUrl and Auth:Sso:IdpMetadataUrl (or SAML_IDP_METADATA_URL).");
+        var idpEntityId = sso.IdpEntityId.Length > 0 ? sso.IdpEntityId
+            : System.Text.RegularExpressions.Regex.Match(sso.IdpMetadataUrl, "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}") is { Success: true } tid ? $"https://sts.windows.net/{tid.Value}/" : "";
+        if (idpEntityId.Length == 0) throw new InvalidOperationException("Auth:Sso:IdpEntityId is needed when the metadata URL has no tenant id.");
+        authBuilder
+            .AddCookie(AuthController.SsoTempScheme, o => { o.Cookie.Name = "dp_sso"; o.Cookie.SameSite = SameSiteMode.Lax; o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; o.ExpireTimeSpan = TimeSpan.FromMinutes(5); })
+            .AddSaml2(AuthController.SsoScheme, o =>
+            {
+                o.SignInScheme = AuthController.SsoTempScheme;
+                o.SPOptions.EntityId = new Sustainsys.Saml2.Metadata.EntityId(sso.SpEntityId.Length > 0 ? sso.SpEntityId : publicBase + "/api/auth/saml");
+                o.SPOptions.ModulePath = "/api/auth/saml";
+                o.SPOptions.PublicOrigin = new Uri(publicBase);
+                o.SPOptions.ReturnUrl = new Uri(publicBase + "/api/auth/sso/complete");
+                o.IdentityProviders.Add(new Sustainsys.Saml2.IdentityProvider(new Sustainsys.Saml2.Metadata.EntityId(idpEntityId), o.SPOptions)
+                {
+                    MetadataLocation = sso.IdpMetadataUrl, LoadMetadata = true,
+                    AllowUnsolicitedAuthnResponse = publicBase.StartsWith("http://", StringComparison.OrdinalIgnoreCase),
+                });
+            });
+    }
+    builder.Services.AddScoped<ISsoUserSync, SsoUserSync>();
     builder.Services.AddAuthorizationBuilder()
         .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())   // secure by default
         .AddPolicy(Policies.Admin, p => p.RequireRole("Admin"));
@@ -131,9 +157,6 @@ try
         o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         var rl = builder.Configuration.GetSection("RateLimit");
         FixedWindowRateLimiterOptions W(int permit, int minutes) => new() { PermitLimit = permit, Window = TimeSpan.FromMinutes(minutes), QueueLimit = 0 };
-        o.AddPolicy("otp-request", c => RateLimitPartition.GetFixedWindowLimiter("otpq:" + (c.Connection.RemoteIpAddress?.ToString() ?? "anon"), _ => W(rl.GetValue("OtpRequestPer15Min", 10), 15)));
-        o.AddPolicy("otp-verify", c => RateLimitPartition.GetFixedWindowLimiter("otpv:" + (c.Connection.RemoteIpAddress?.ToString() ?? "anon"), _ => W(rl.GetValue("OtpVerifyPer15Min", 30), 15)));
-        o.AddPolicy("bulk-upload", c => RateLimitPartition.GetFixedWindowLimiter("bup:" + Key(c), _ => W(rl.GetValue("BulkUploadsPer10Min", 5000), 10)));
         o.AddPolicy("upload", c => RateLimitPartition.GetFixedWindowLimiter("up:" + Key(c), _ => W(rl.GetValue("UploadsPer10Min", 120), 10)));
         o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => RateLimitPartition.GetFixedWindowLimiter("g:" + Key(c), _ => W(rl.GetValue("RequestsPerMinute", 900), 1)));
     });
@@ -155,21 +178,7 @@ try
             }
             else await db.Database.MigrateAsync();
         }
-        // existing databases were created with a UNIQUE index on the drawing number; one number may now serve several makes / models
-        try
-        {
-            if (opt.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
-            {
-                await db.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS IX_Drawings_DrawingNumber");
-                await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS IX_Drawings_DrawingNumber ON Drawings (DrawingNumber)");
-            }
-            else
-                await db.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Drawings_DrawingNumber' AND object_id = OBJECT_ID('Drawings') AND is_unique = 1) BEGIN DROP INDEX IX_Drawings_DrawingNumber ON Drawings; CREATE INDEX IX_Drawings_DrawingNumber ON Drawings (DrawingNumber); END");
-        }
-        catch (Exception ex) { app.Logger.LogWarning(ex, "Could not relax the unique drawing-number index"); }
-        await DbUpgrade.RunAsync(db, opt.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase), app.Logger);
         await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync();
-        await DbUpgrade.RunAsync(db, opt.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase), app.Logger);
         var auth = scope.ServiceProvider.GetRequiredService<IOptions<AuthOptions>>().Value;
         if (auth.TestAdmin.Enabled)
             app.Logger.LogWarning("TEST ADMIN ACCOUNT '{Email}' IS ENABLED with a fixed one-time code. Set Auth:TestAdmin:Enabled=false before go-live.", auth.TestAdmin.Email);
